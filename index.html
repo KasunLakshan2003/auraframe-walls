@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AuraFrame — 9:16 Tech & Bioluminescent Wallpapers</title>
+  <title>AuraFrame — Tech & Bioluminescent Wallpapers</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
@@ -100,7 +100,7 @@
       position: fixed;
       inset: 0;
       z-index: -1;
-      background-image: 
+      background-image:
         linear-gradient(rgba(0, 245, 212, 0.03) 1px, transparent 1px),
         linear-gradient(90deg, rgba(0, 245, 212, 0.03) 1px, transparent 1px);
       background-size: 36px 36px;
@@ -118,7 +118,7 @@
       text-align: center;
       padding: 18px 12px 26px;
       border-bottom: 1px solid rgba(0, 245, 212, 0.14);
-      margin-bottom: 24px;
+      margin-bottom: 22px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -163,13 +163,54 @@
       font-size: 0.86rem;
       line-height: 1.55;
       color: var(--text-muted);
-      max-width: 460px;
+      max-width: 520px;
       margin: 0 auto;
       letter-spacing: 0.02em;
     }
 
     .bio span {
       color: var(--accent-cyan);
+    }
+
+    /* Device Mode Toggle (Mobile 9:16 / PC 16:9) */
+    .device-toggle-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .device-toggle {
+      display: inline-flex;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(11, 22, 28, 0.85);
+      border: 1px solid rgba(0, 245, 212, 0.25);
+      gap: 6px;
+      backdrop-filter: blur(10px);
+    }
+
+    .device-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .device-btn:hover {
+      color: #ffffff;
+    }
+
+    .device-btn.active {
+      background: linear-gradient(135deg, #00f5d4, #38bdf8);
+      color: #031316;
+      font-weight: 600;
+      box-shadow: 0 0 16px rgba(0, 245, 212, 0.35);
     }
 
     /* Centered Category Filter Pills */
@@ -215,6 +256,10 @@
       gap: 20px;
     }
 
+    body.pc-mode .gallery {
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    }
+
     .card {
       position: relative;
       border-radius: 20px;
@@ -224,7 +269,11 @@
       border: 1px solid var(--border-glow);
       box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
       cursor: pointer;
-      transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, aspect-ratio 0.25s ease;
+    }
+
+    body.pc-mode .card {
+      aspect-ratio: 16 / 9;
     }
 
     .card:hover {
@@ -315,7 +364,7 @@
       background: #2efce0;
     }
 
-    /* Fullscreen Lock-Screen Preview Modal */
+    /* Fullscreen Preview Modal */
     .modal {
       position: fixed;
       inset: 0;
@@ -332,21 +381,32 @@
       display: flex;
     }
 
-    .phone-mockup {
+    .preview-frame {
       position: relative;
       height: min(86vh, 720px);
       aspect-ratio: 9 / 16;
+      max-width: 94vw;
       border-radius: 34px;
       overflow: hidden;
       border: 2px solid rgba(0, 245, 212, 0.35);
       box-shadow: 0 0 50px rgba(0, 245, 212, 0.2);
       background: #000;
+      transition: aspect-ratio 0.25s ease, width 0.25s ease, height 0.25s ease, border-radius 0.25s ease;
     }
 
-    .phone-mockup img {
+    body.pc-mode .preview-frame {
+      width: min(92vw, 960px);
+      height: auto;
+      max-height: 82vh;
+      aspect-ratio: 16 / 9;
+      border-radius: 18px;
+    }
+
+    .preview-frame img {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      display: block;
     }
 
     .lock-clock {
@@ -357,6 +417,10 @@
       text-align: center;
       pointer-events: none;
       text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+    }
+
+    body.pc-mode .lock-clock {
+      display: none;
     }
 
     .lock-time {
@@ -398,6 +462,7 @@
       display: grid;
       place-items: center;
       backdrop-filter: blur(6px);
+      z-index: 2;
     }
   </style>
 </head>
@@ -416,9 +481,16 @@
         <h1>AuraFrame</h1>
       </div>
       <p class="bio">
-        <span>9:16</span> Bioluminescent, Cyberpunk &amp; Dark Tech Mobile Wallpapers
+        <span id="ratioLabel">9:16</span> Bioluminescent, Cyberpunk &amp; Dark Tech Wallpapers
       </p>
     </header>
+
+    <div class="device-toggle-wrap">
+      <div class="device-toggle" role="group" aria-label="Device aspect ratio">
+        <button type="button" class="device-btn active" data-device="mobile">Mobile (9:16)</button>
+        <button type="button" class="device-btn" data-device="pc">PC (16:9)</button>
+      </div>
+    </div>
 
     <div class="filters">
       <button class="filter-btn active" data-filter="All">All</button>
@@ -430,15 +502,15 @@
     <main class="gallery" id="gallery"></main>
   </div>
 
-  <!-- Lock Screen Preview Modal -->
+  <!-- Preview Modal -->
   <div class="modal" id="previewModal">
-    <div class="phone-mockup">
+    <div class="preview-frame" id="previewFrame">
       <button class="close-modal" id="closeModal" aria-label="Close">✕</button>
       <div class="lock-clock">
         <div class="lock-time" id="clockTime">11:15</div>
         <div class="lock-date" id="clockDate">Sunday, Dec 13</div>
       </div>
-      <img id="modalImg" src="" alt="Wallpaper Lock Preview" />
+      <img id="modalImg" src="" alt="Wallpaper Preview" />
       <div class="modal-controls">
         <a id="modalDownload" class="btn btn-download" href="#" download>Download 9:16</a>
       </div>
@@ -451,34 +523,47 @@
         id: 1,
         title: "Bioluminescent Code Forest",
         category: "Bioluminescent",
-        file: "wallpaper1.jpg"
+        mobileFile: "wallpaper1.jpg",
+        pcFile: "wallpaper1-pc.jpg"
       },
       {
         id: 2,
         title: "Neon Alley Cyber Terminal",
         category: "Cyberpunk",
-        file: "wallpaper2.jpg"
+        mobileFile: "wallpaper2.jpg",
+        pcFile: "wallpaper2-pc.jpg"
       },
       {
         id: 3,
         title: "Holographic Cyber Deck",
         category: "Dark Tech",
-        file: "wallpaper3.jpg"
+        mobileFile: "wallpaper3.jpg",
+        pcFile: "wallpaper3-pc.jpg"
       },
       {
         id: 4,
         title: "Mystic Grove Workstation",
         category: "Bioluminescent",
-        file: "wallpaper4.jpg"
+        mobileFile: "wallpaper4.jpg",
+        pcFile: "wallpaper4-pc.jpg"
       }
     ];
 
+    let currentDevice = "mobile";
+    let currentCategory = "All";
+
     const gallery = document.getElementById("gallery");
     const filterBtns = document.querySelectorAll(".filter-btn");
+    const deviceBtns = document.querySelectorAll(".device-btn");
+    const ratioLabel = document.getElementById("ratioLabel");
     const modal = document.getElementById("previewModal");
     const modalImg = document.getElementById("modalImg");
     const modalDownload = document.getElementById("modalDownload");
     const closeModal = document.getElementById("closeModal");
+
+    function getFileForDevice(item) {
+      return currentDevice === "pc" ? item.pcFile : item.mobileFile;
+    }
 
     function updateClock() {
       const now = new Date();
@@ -492,24 +577,42 @@
       });
     }
 
-    function renderWallpapers(category = "All") {
-      const filtered = category === "All"
+    function renderWallpapers() {
+      const filtered = currentCategory === "All"
         ? wallpapers
-        : wallpapers.filter(w => w.category === category);
+        : wallpapers.filter(w => w.category === currentCategory);
 
-      gallery.innerHTML = filtered.map(item => `
-        <div class="card" onclick="openPreview('${item.file}')">
-          <img src="${item.file}" alt="${item.title}" loading="lazy" />
-          <div class="card-overlay">
-            <span class="tag">${item.category}</span>
-            <div class="card-title">${item.title}</div>
-            <div class="card-actions" onclick="event.stopPropagation()">
-              <button class="btn btn-preview" onclick="openPreview('${item.file}')">Lock Preview</button>
-              <a class="btn btn-download" href="${item.file}" download="${item.file}">Download</a>
+      gallery.innerHTML = filtered.map(item => {
+        const file = getFileForDevice(item);
+        return `
+          <div class="card" onclick="openPreview('${file}')">
+            <img src="${file}" alt="${item.title}" loading="lazy" />
+            <div class="card-overlay">
+              <span class="tag">${item.category}</span>
+              <div class="card-title">${item.title}</div>
+              <div class="card-actions" onclick="event.stopPropagation()">
+                <button class="btn btn-preview" onclick="openPreview('${file}')">${currentDevice === "pc" ? "Preview" : "Lock Preview"}</button>
+                <a class="btn btn-download" href="${file}" download="${file}">Download</a>
+              </div>
             </div>
           </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
+    }
+
+    function setDevice(device) {
+      currentDevice = device;
+      const isPC = device === "pc";
+
+      document.body.classList.toggle("pc-mode", isPC);
+      ratioLabel.textContent = isPC ? "16:9" : "9:16";
+      modalDownload.textContent = isPC ? "Download 16:9" : "Download 9:16";
+
+      deviceBtns.forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.device === device);
+      });
+
+      renderWallpapers();
     }
 
     function openPreview(file) {
@@ -525,11 +628,16 @@
       if (e.target === modal) modal.classList.remove("open");
     });
 
+    deviceBtns.forEach(btn => {
+      btn.addEventListener("click", () => setDevice(btn.dataset.device));
+    });
+
     filterBtns.forEach(btn => {
       btn.addEventListener("click", () => {
+        currentCategory = btn.dataset.filter;
         filterBtns.forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        renderWallpapers(btn.dataset.filter);
+        renderWallpapers();
       });
     });
 
