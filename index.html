@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg-base: #04090c;
@@ -301,7 +302,7 @@
     .card-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(to top, rgba(3, 9, 13, 0.92) 0%, rgba(3, 9, 13, 0.25) 45%, transparent 100%);
+      background: linear-gradient(to top, rgba(3, 9, 13, 0.94) 0%, rgba(3, 9, 13, 0.3) 48%, transparent 100%);
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -327,7 +328,32 @@
       font-size: 1.05rem;
       font-weight: 600;
       color: #f8fafc;
+      margin-bottom: 6px;
+    }
+
+    .card-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: #cbd5e1;
       margin-bottom: 12px;
+    }
+
+    .card-stats span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(15, 28, 36, 0.7);
+      border: 1px solid rgba(0, 245, 212, 0.18);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .card-stats strong {
+      color: var(--accent-cyan);
+      font-weight: 600;
     }
 
     .card-actions {
@@ -559,6 +585,11 @@
   </div>
 
   <script>
+    // Supabase Setup
+    const SUPABASE_URL = "https://kinnjnjlcpgdjwqatejy.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_fxkaOE5MvRnyBBDnHIxxfg_Zk0F2Y9S";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
     const wallpapers = [
       {
         id: 1,
@@ -599,6 +630,8 @@
 
     let currentDevice = "mobile";
     let currentCategory = "All";
+    let activeModalWallpaperId = null;
+    let stats = {};
 
     const gallery = document.getElementById("gallery");
     const filterBtns = document.querySelectorAll(".filter-btn");
@@ -627,6 +660,48 @@
       });
     }
 
+    async function loadStats() {
+      try {
+        const { data, error } = await supabaseClient
+          .from("wallpaper_stats")
+          .select("wallpaper_id, views, downloads");
+
+        if (!error && data) {
+          data.forEach(row => {
+            stats[row.wallpaper_id] = {
+              views: row.views,
+              downloads: row.downloads
+            };
+          });
+          renderWallpapers();
+        }
+      } catch (err) {
+        console.error("Failed to load stats:", err);
+      }
+    }
+
+    async function trackStat(wallpaperId, type) {
+      try {
+        const { data, error } = await supabaseClient.rpc("increment_wallpaper_stat", {
+          p_wallpaper_id: wallpaperId,
+          p_stat_type: type
+        });
+
+        if (!error && data && data[0]) {
+          stats[wallpaperId] = {
+            views: data[0].views,
+            downloads: data[0].downloads
+          };
+          const vEl = document.getElementById(`views-${wallpaperId}`);
+          const dEl = document.getElementById(`downloads-${wallpaperId}`);
+          if (vEl) vEl.textContent = stats[wallpaperId].views;
+          if (dEl) dEl.textContent = stats[wallpaperId].downloads;
+        }
+      } catch (err) {
+        console.error("Failed to track stat:", err);
+      }
+    }
+
     function renderWallpapers() {
       const filtered = currentCategory === "All"
         ? wallpapers
@@ -634,15 +709,22 @@
 
       gallery.innerHTML = filtered.map(item => {
         const file = getFileForDevice(item);
+        const viewCount = stats[item.id]?.views ?? 0;
+        const downloadCount = stats[item.id]?.downloads ?? 0;
+
         return `
-          <div class="card" onclick="openPreview('${file}')">
+          <div class="card" onclick="openPreview(${item.id}, '${file}')">
             <img src="${file}" alt="${item.title}" loading="lazy" />
             <div class="card-overlay">
               <span class="tag">${item.category}</span>
               <div class="card-title">${item.title}</div>
+              <div class="card-stats">
+                <span>👁 <strong id="views-${item.id}">${viewCount}</strong></span>
+                <span>⬇ <strong id="downloads-${item.id}">${downloadCount}</strong></span>
+              </div>
               <div class="card-actions" onclick="event.stopPropagation()">
-                <button class="btn btn-preview" onclick="openPreview('${file}')">${currentDevice === "pc" ? "Preview" : "Lock Preview"}</button>
-                <a class="btn btn-download" href="${file}" download="${file}">Download</a>
+                <button class="btn btn-preview" onclick="openPreview(${item.id}, '${file}')">${currentDevice === "pc" ? "Preview" : "Lock Preview"}</button>
+                <a class="btn btn-download" href="${file}" download="${file}" onclick="trackStat(${item.id}, 'download')">Download</a>
               </div>
             </div>
           </div>
@@ -666,13 +748,21 @@
       renderWallpapers();
     }
 
-    function openPreview(file) {
+    function openPreview(id, file) {
       updateClock();
+      activeModalWallpaperId = id;
       modalImg.src = file;
       modalDownload.href = file;
       modalDownload.setAttribute("download", file);
       modal.classList.add("open");
+      trackStat(id, "view");
     }
+
+    modalDownload.addEventListener("click", () => {
+      if (activeModalWallpaperId !== null) {
+        trackStat(activeModalWallpaperId, "download");
+      }
+    });
 
     window.addEventListener("scroll", () => {
       backToTop.classList.toggle("visible", window.scrollY > 300);
@@ -697,6 +787,7 @@
     });
 
     renderWallpapers();
+    loadStats();
   </script>
 </body>
 </html>
