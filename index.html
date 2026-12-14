@@ -755,6 +755,12 @@
     }
 
     async function trackStat(wallpaperId, type) {
+      const today = new Date().toISOString().slice(0, 10);
+      const storageKey = `auraframe_${type}_${wallpaperId}_${today}`;
+      if (localStorage.getItem(storageKey)) {
+        return;
+      }
+
       try {
         const { data, error } = await supabaseClient.rpc("increment_wallpaper_stat", {
           p_wallpaper_id: wallpaperId,
@@ -762,6 +768,7 @@
         });
 
         if (!error && data && data[0]) {
+          localStorage.setItem(storageKey, "1");
           stats[wallpaperId] = {
             views: data[0].views,
             downloads: data[0].downloads
