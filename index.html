@@ -16,6 +16,7 @@
       --accent-cyan: #00f5d4;
       --accent-blue: #38bdf8;
       --accent-purple: #a855f7;
+      --accent-amber: #fbbf24;
       --text-main: #f0fdfa;
       --text-muted: #94a3b8;
     }
@@ -89,15 +90,9 @@
     }
 
     @keyframes floatAura {
-      0% {
-        transform: translate3d(0, 0, 0) scale(1);
-      }
-      50% {
-        transform: translate3d(35px, 45px, 0) scale(1.12);
-      }
-      100% {
-        transform: translate3d(-25px, 20px, 0) scale(0.95);
-      }
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(35px, 45px, 0) scale(1.12); }
+      100% { transform: translate3d(-25px, 20px, 0) scale(0.95); }
     }
 
     /* Subtle Tech Grid Overlay */
@@ -177,10 +172,13 @@
       color: var(--accent-cyan);
     }
 
-    /* Device Mode Toggle (Mobile 9:16 / PC 16:9) */
-    .device-toggle-wrap {
+    /* Controls Bar: Device Toggle + Sort Toggle */
+    .controls-bar {
       display: flex;
+      flex-wrap: wrap;
       justify-content: center;
+      align-items: center;
+      gap: 12px;
       margin-bottom: 18px;
     }
 
@@ -194,7 +192,7 @@
       backdrop-filter: blur(10px);
     }
 
-    .device-btn {
+    .device-btn, .sort-btn {
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.8rem;
       font-weight: 500;
@@ -207,7 +205,7 @@
       transition: all 0.22s ease;
     }
 
-    .device-btn:hover {
+    .device-btn:hover, .sort-btn:hover {
       color: #ffffff;
     }
 
@@ -216,6 +214,21 @@
       color: #031316;
       font-weight: 600;
       box-shadow: 0 0 16px rgba(0, 245, 212, 0.35);
+    }
+
+    .sort-btn {
+      background: rgba(15, 28, 36, 0.85);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      color: #fde68a;
+      backdrop-filter: blur(10px);
+    }
+
+    .sort-btn.active {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #1c1202;
+      font-weight: 700;
+      border-color: transparent;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
     }
 
     /* Centered Category Filter Pills */
@@ -299,10 +312,48 @@
       transform: scale(1.03);
     }
 
+    .card-top-badges {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .trending-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #1c1202;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      padding: 4px 10px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(251, 191, 36, 0.4);
+    }
+
+    .res-badge {
+      margin-left: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(3, 9, 13, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 4px 9px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
+
     .card-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(to top, rgba(3, 9, 13, 0.94) 0%, rgba(3, 9, 13, 0.3) 48%, transparent 100%);
+      background: linear-gradient(to top, rgba(3, 9, 13, 0.94) 0%, rgba(3, 9, 13, 0.3) 50%, transparent 100%);
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -334,7 +385,7 @@
     .card-stats {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.74rem;
       color: #cbd5e1;
@@ -345,7 +396,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      background: rgba(15, 28, 36, 0.7);
+      background: rgba(15, 28, 36, 0.75);
       border: 1px solid rgba(0, 245, 212, 0.18);
       padding: 3px 9px;
       border-radius: 999px;
@@ -550,11 +601,12 @@
       </p>
     </header>
 
-    <div class="device-toggle-wrap">
+    <div class="controls-bar">
       <div class="device-toggle" role="group" aria-label="Device aspect ratio">
         <button type="button" class="device-btn active" data-device="mobile">Mobile (9:16)</button>
         <button type="button" class="device-btn" data-device="pc">PC (16:9)</button>
       </div>
+      <button type="button" class="sort-btn active" id="sortTrendingBtn">🔥 Trending First</button>
     </div>
 
     <div class="filters">
@@ -585,57 +637,69 @@
   </div>
 
   <script>
-    // Supabase Setup
     const SUPABASE_URL = "https://kinnjnjlcpgdjwqatejy.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_fxkaOE5MvRnyBBDnHIxxfg_Zk0F2Y9S";
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    // Update mobileRes and pcRes to match your exact image pixel dimensions
     const wallpapers = [
       {
         id: 1,
         title: "Bioluminescent Code Forest",
         category: "Bioluminescent",
         mobileFile: "wallpaper1.jpg",
-        pcFile: "wallpaper1-pc.jpg"
+        pcFile: "wallpaper1-pc.jpg",
+        mobileRes: "1080×1920",
+        pcRes: "1920×1080"
       },
       {
         id: 2,
         title: "Neon Alley Cyber Terminal",
         category: "Cyberpunk",
         mobileFile: "wallpaper2.jpg",
-        pcFile: "wallpaper2-pc.jpg"
+        pcFile: "wallpaper2-pc.jpg",
+        mobileRes: "1080×1920",
+        pcRes: "1920×1080"
       },
       {
         id: 3,
         title: "Holographic Cyber Deck",
         category: "Dark Tech",
         mobileFile: "wallpaper3.jpg",
-        pcFile: "wallpaper3-pc.jpg"
+        pcFile: "wallpaper3-pc.jpg",
+        mobileRes: "1080×1920",
+        pcRes: "1920×1080"
       },
       {
         id: 4,
         title: "Mystic Grove Workstation",
         category: "Bioluminescent",
         mobileFile: "wallpaper4.jpg",
-        pcFile: "wallpaper4-pc.jpg"
+        pcFile: "wallpaper4-pc.jpg",
+        mobileRes: "1080×1920",
+        pcRes: "1920×1080"
       },
       {
         id: 5,
         title: "Bioluminescent Cockpit",
         category: "Bioluminescent",
         mobileFile: "wallpaper5.jpg",
-        pcFile: "wallpaper5-pc.jpg"
+        pcFile: "wallpaper5-pc.jpg",
+        mobileRes: "1080×1920",
+        pcRes: "1920×1080"
       }
     ];
 
     let currentDevice = "mobile";
     let currentCategory = "All";
+    let trendingEnabled = true;
     let activeModalWallpaperId = null;
     let stats = {};
 
     const gallery = document.getElementById("gallery");
     const filterBtns = document.querySelectorAll(".filter-btn");
     const deviceBtns = document.querySelectorAll(".device-btn");
+    const sortTrendingBtn = document.getElementById("sortTrendingBtn");
     const ratioLabel = document.getElementById("ratioLabel");
     const deviceTypeLabel = document.getElementById("deviceTypeLabel");
     const backToTop = document.getElementById("backToTop");
@@ -646,6 +710,16 @@
 
     function getFileForDevice(item) {
       return currentDevice === "pc" ? item.pcFile : item.mobileFile;
+    }
+
+    function getResForDevice(item) {
+      return currentDevice === "pc" ? item.pcRes : item.mobileRes;
+    }
+
+    function getTrendingScore(item) {
+      const views = stats[item.id]?.views ?? 0;
+      const downloads = stats[item.id]?.downloads ?? 0;
+      return views + downloads * 2;
     }
 
     function updateClock() {
@@ -696,6 +770,10 @@
           const dEl = document.getElementById(`downloads-${wallpaperId}`);
           if (vEl) vEl.textContent = stats[wallpaperId].views;
           if (dEl) dEl.textContent = stats[wallpaperId].downloads;
+
+          if (trendingEnabled) {
+            renderWallpapers();
+          }
         }
       } catch (err) {
         console.error("Failed to track stat:", err);
@@ -703,17 +781,29 @@
     }
 
     function renderWallpapers() {
-      const filtered = currentCategory === "All"
-        ? wallpapers
+      let list = currentCategory === "All"
+        ? [...wallpapers]
         : wallpapers.filter(w => w.category === currentCategory);
 
-      gallery.innerHTML = filtered.map(item => {
+      if (trendingEnabled) {
+        list.sort((a, b) => getTrendingScore(b) - getTrendingScore(a) || a.id - b.id);
+      }
+
+      const topId = list.length > 0 && getTrendingScore(list[0]) > 0 ? list[0].id : null;
+
+      gallery.innerHTML = list.map(item => {
         const file = getFileForDevice(item);
+        const res = getResForDevice(item);
         const viewCount = stats[item.id]?.views ?? 0;
         const downloadCount = stats[item.id]?.downloads ?? 0;
+        const isTopTrending = trendingEnabled && item.id === topId;
 
         return `
           <div class="card" onclick="openPreview(${item.id}, '${file}')">
+            <div class="card-top-badges">
+              ${isTopTrending ? `<span class="trending-badge">🔥 TRENDING</span>` : ``}
+              <span class="res-badge">${res}</span>
+            </div>
             <img src="${file}" alt="${item.title}" loading="lazy" />
             <div class="card-overlay">
               <span class="tag">${item.category}</span>
@@ -762,6 +852,13 @@
       if (activeModalWallpaperId !== null) {
         trackStat(activeModalWallpaperId, "download");
       }
+    });
+
+    sortTrendingBtn.addEventListener("click", () => {
+      trendingEnabled = !trendingEnabled;
+      sortTrendingBtn.classList.toggle("active", trendingEnabled);
+      sortTrendingBtn.textContent = trendingEnabled ? "🔥 Trending First" : "☰ Default Order";
+      renderWallpapers();
     });
 
     window.addEventListener("scroll", () => {
