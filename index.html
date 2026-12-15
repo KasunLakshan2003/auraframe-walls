@@ -606,7 +606,7 @@
         <button type="button" class="device-btn active" data-device="mobile">Mobile (9:16)</button>
         <button type="button" class="device-btn" data-device="pc">PC (16:9)</button>
       </div>
-      <button type="button" class="sort-btn active" id="sortTrendingBtn">🔥 Trending First</button>
+      <button type="button" class="sort-btn" id="sortTrendingBtn">🔥 Trending First</button>
     </div>
 
     <div class="filters">
@@ -641,7 +641,6 @@
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtpbm5qbmpsY3BnZGp3cWF0ZWp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNjE4MTAsImV4cCI6MjExMjgzNzgxMH0.LerAUPH_XRETIBBbaf96Z-jFq7BmZKeaqeHMW0-ZMHI";
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Update mobileRes and pcRes to match your exact image pixel dimensions
     const wallpapers = [
       {
         id: 1,
@@ -692,9 +691,10 @@
 
     let currentDevice = "mobile";
     let currentCategory = "All";
-    let trendingEnabled = true;
+    let trendingEnabled = false;
     let activeModalWallpaperId = null;
     let stats = {};
+    let statsLoaded = false;
 
     const gallery = document.getElementById("gallery");
     const filterBtns = document.querySelectorAll(".filter-btn");
@@ -717,8 +717,8 @@
     }
 
     function getTrendingScore(item) {
-      const views = stats[item.id]?.views ?? 0;
-      const downloads = stats[item.id]?.downloads ?? 0;
+      const views = Number(stats[item.id]?.views ?? 0);
+      const downloads = Number(stats[item.id]?.downloads ?? 0);
       return views + downloads * 2;
     }
 
@@ -740,47 +740,52 @@
           .from("wallpaper_stats")
           .select("wallpaper_id, views, downloads");
 
-        if (!error && data) {
+        if (error) {
+          console.error("Failed to load stats:", error.message);
+          statsLoaded = true;
+          renderWallpapers();
+          return;
+        }
+
+        if (Array.isArray(data)) {
+          const nextStats = {};
           data.forEach(row => {
-            stats[row.wallpaper_id] = {
-              views: row.views,
-              downloads: row.downloads
+            nextStats[row.wallpaper_id] = {
+              views: Number(row.views) || 0,
+              downloads: Number(row.downloads) || 0
             };
           });
-          renderWallpapers();
+          stats = nextStats;
         }
       } catch (err) {
         console.error("Failed to load stats:", err);
+      } finally {
+        statsLoaded = true;
+        renderWallpapers();
       }
     }
 
-    async function trackStat(wallpaperId, type) {
-      const today = new Date().toISOString().slice(0, 10);
-      const storageKey = `auraframe_${type}_${wallpaperId}_${today}`;
-      if (localStorage.getItem(storageKey)) {
-        return;
-      }
-
+    async function trackStat(wallpaperId, statType) {
       try {
         const { data, error } = await supabaseClient.rpc("increment_wallpaper_stat", {
           p_wallpaper_id: wallpaperId,
-          p_stat_type: type
+          p_stat_type: statType
         });
 
-        if (!error && data && data[0]) {
-          localStorage.setItem(storageKey, "1");
-          stats[wallpaperId] = {
-            views: data[0].views,
-            downloads: data[0].downloads
-          };
-          const vEl = document.getElementById(`views-${wallpaperId}`);
-          const dEl = document.getElementById(`downloads-${wallpaperId}`);
-          if (vEl) vEl.textContent = stats[wallpaperId].views;
-          if (dEl) dEl.textContent = stats[wallpaperId].downloads;
+        if (error) {
+          console.error("Failed to track stat:", error.message);
+          return;
+        }
 
-          if (trendingEnabled) {
-            renderWallpapers();
-          }
+        const updatedRow = Array.isArray(data) ? data[0] : data;
+        if (updatedRow) {
+          stats[wallpaperId] = {
+            views: Number(updatedRow.views) || 0,
+            downloads: Number(updatedRow.downloads) || 0
+          };
+          renderWallpapers();
+        } else {
+          await loadStats();
         }
       } catch (err) {
         console.error("Failed to track stat:", err);
@@ -788,106 +793,137 @@
     }
 
     function renderWallpapers() {
-      let list = currentCategory === "All"
+      let filtered = currentCategory === "All"
         ? [...wallpapers]
-        : wallpapers.filter(w => w.category === currentCategory);
+        : wallpapers.filter(item => item.category === currentCategory);
 
       if (trendingEnabled) {
-        list.sort((a, b) => getTrendingScore(b) - getTrendingScore(a) || a.id - b.id);
+        filtered.sort((a, b) => getTrendingScore(b) - getTrendingScore(a));
       }
 
-      const topId = list.length > 0 && getTrendingScore(list[0]) > 0 ? list[0].id : null;
+      const topId = trendingEnabled && filtered.length > 0 && getTrendingScore(filtered[0]) > 0
+        ? filtered[0].id
+        : null;
 
-      gallery.innerHTML = list.map(item => {
+      gallery.innerHTML = filtered.map(item => {
         const file = getFileForDevice(item);
         const res = getResForDevice(item);
-        const viewCount = stats[item.id]?.views ?? 0;
-        const downloadCount = stats[item.id]?.downloads ?? 0;
-        const isTopTrending = trendingEnabled && item.id === topId;
+        const views = statsLoaded ? Number(stats[item.id]?.views ?? 0) : "…";
+        const downloads = statsLoaded ? Number(stats[item.id]?.downloads ?? 0) : "…";
+        const showTrending = trendingEnabled && item.id === topId;
 
         return `
-          <div class="card" onclick="openPreview(${item.id}, '${file}')">
+          <article class="card" data-id="${item.id}">
             <div class="card-top-badges">
-              ${isTopTrending ? `<span class="trending-badge">🔥 TRENDING</span>` : ``}
+              ${showTrending ? `<span class="trending-badge">🔥 Trending</span>` : ""}
               <span class="res-badge">${res}</span>
             </div>
             <img src="${file}" alt="${item.title}" loading="lazy" />
             <div class="card-overlay">
               <span class="tag">${item.category}</span>
-              <div class="card-title">${item.title}</div>
+              <h2 class="card-title">${item.title}</h2>
               <div class="card-stats">
-                <span>👁 <strong id="views-${item.id}">${viewCount}</strong></span>
-                <span>⬇ <strong id="downloads-${item.id}">${downloadCount}</strong></span>
+                <span>👁 <strong>${views}</strong></span>
+                <span>⬇ <strong>${downloads}</strong></span>
               </div>
-              <div class="card-actions" onclick="event.stopPropagation()">
-                <button class="btn btn-preview" onclick="openPreview(${item.id}, '${file}')">${currentDevice === "pc" ? "Preview" : "Lock Preview"}</button>
-                <a class="btn btn-download" href="${file}" download="${file}" onclick="trackStat(${item.id}, 'download')">Download</a>
+              <div class="card-actions">
+                <button type="button" class="btn btn-preview" data-preview="${item.id}">Preview</button>
+                <a class="btn btn-download" href="${file}" download="${file}" data-download="${item.id}">Download</a>
               </div>
             </div>
-          </div>
+          </article>
         `;
       }).join("");
     }
 
-    function setDevice(device) {
-      currentDevice = device;
-      const isPC = device === "pc";
+    function openPreview(id) {
+      const item = wallpapers.find(w => w.id === Number(id));
+      if (!item) return;
 
-      document.body.classList.toggle("pc-mode", isPC);
-      ratioLabel.textContent = isPC ? "16:9" : "9:16";
-      deviceTypeLabel.textContent = isPC ? "PC" : "Mobile";
-      modalDownload.textContent = isPC ? "Download 16:9" : "Download 9:16";
+      const file = getFileForDevice(item);
+      const ratioText = currentDevice === "pc" ? "16:9" : "9:16";
 
-      deviceBtns.forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.device === device);
-      });
-
-      renderWallpapers();
-    }
-
-    function openPreview(id, file) {
-      updateClock();
-      activeModalWallpaperId = id;
+      activeModalWallpaperId = item.id;
       modalImg.src = file;
+      modalImg.alt = item.title;
       modalDownload.href = file;
-      modalDownload.setAttribute("download", file);
+      modalDownload.download = file;
+      modalDownload.textContent = `Download ${ratioText}`;
+      updateClock();
       modal.classList.add("open");
-      trackStat(id, "view");
+      trackStat(item.id, "view");
     }
+
+    gallery.addEventListener("click", (e) => {
+      const previewBtn = e.target.closest("[data-preview]");
+      const downloadLink = e.target.closest("[data-download]");
+      const card = e.target.closest(".card");
+
+      if (downloadLink) {
+        const id = Number(downloadLink.dataset.download);
+        trackStat(id, "download");
+        return;
+      }
+
+      if (previewBtn) {
+        openPreview(previewBtn.dataset.preview);
+        return;
+      }
+
+      if (card) {
+        openPreview(card.dataset.id);
+      }
+    });
 
     modalDownload.addEventListener("click", () => {
-      if (activeModalWallpaperId !== null) {
+      if (activeModalWallpaperId) {
         trackStat(activeModalWallpaperId, "download");
       }
+    });
+
+    deviceBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        deviceBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentDevice = btn.dataset.device;
+
+        const isPc = currentDevice === "pc";
+        document.body.classList.toggle("pc-mode", isPc);
+        ratioLabel.textContent = isPc ? "16:9" : "9:16";
+        deviceTypeLabel.textContent = isPc ? "PC" : "Mobile";
+        renderWallpapers();
+      });
+    });
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        filterBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCategory = btn.dataset.filter;
+        renderWallpapers();
+      });
     });
 
     sortTrendingBtn.addEventListener("click", () => {
       trendingEnabled = !trendingEnabled;
       sortTrendingBtn.classList.toggle("active", trendingEnabled);
-      sortTrendingBtn.textContent = trendingEnabled ? "🔥 Trending First" : "☰ Default Order";
       renderWallpapers();
     });
 
-    window.addEventListener("scroll", () => {
-      backToTop.classList.toggle("visible", window.scrollY > 300);
-    }, { passive: true });
+    closeModal.addEventListener("click", () => {
+      modal.classList.remove("open");
+      activeModalWallpaperId = null;
+    });
 
-    closeModal.addEventListener("click", () => modal.classList.remove("open"));
     modal.addEventListener("click", (e) => {
-      if (e.target === modal) modal.classList.remove("open");
+      if (e.target === modal) {
+        modal.classList.remove("open");
+        activeModalWallpaperId = null;
+      }
     });
 
-    deviceBtns.forEach(btn => {
-      btn.addEventListener("click", () => setDevice(btn.dataset.device));
-    });
-
-    filterBtns.forEach(btn => {
-      btn.addEventListener("click", () => {
-        currentCategory = btn.dataset.filter;
-        filterBtns.forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        renderWallpapers();
-      });
+    window.addEventListener("scroll", () => {
+      backToTop.classList.toggle("visible", window.scrollY > 260);
     });
 
     renderWallpapers();
