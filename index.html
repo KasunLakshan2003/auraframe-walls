@@ -717,8 +717,9 @@
     }
 
     function getTrendingScore(item) {
-      const views = Number(stats[item.id]?.views ?? 0);
-      const downloads = Number(stats[item.id]?.downloads ?? 0);
+      const id = Number(item.id);
+      const views = Number(stats[id]?.views ?? 0);
+      const downloads = Number(stats[id]?.downloads ?? 0);
       return views + downloads * 2;
     }
 
@@ -750,9 +751,14 @@
         if (Array.isArray(data)) {
           const nextStats = {};
           data.forEach(row => {
-            nextStats[row.wallpaper_id] = {
-              views: Number(row.views) || 0,
-              downloads: Number(row.downloads) || 0
+            const id = Number(row.wallpaper_id);
+            const dbViews = Number(row.views) || 0;
+            const dbDownloads = Number(row.downloads) || 0;
+            const existing = stats[id] || { views: 0, downloads: 0 };
+
+            nextStats[id] = {
+              views: Math.max(dbViews, existing.views),
+              downloads: Math.max(dbDownloads, existing.downloads)
             };
           });
           stats = nextStats;
@@ -766,29 +772,49 @@
     }
 
     async function trackStat(wallpaperId, statType) {
+      const id = Number(wallpaperId);
+      const current = stats[id] || { views: 0, downloads: 0 };
+
+      stats[id] = {
+        views: current.views + (statType === "view" ? 1 : 0),
+        downloads: current.downloads + (statType === "download" ? 1 : 0)
+      };
+      renderWallpapers();
+
       try {
-        const { data, error } = await supabaseClient.rpc("increment_wallpaper_stat", {
-          p_wallpaper_id: wallpaperId,
-          p_stat_type: statType
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/increment_wallpaper_stat`, {
+          method: "POST",
+          keepalive: true,
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+          },
+          body: JSON.stringify({
+            p_wallpaper_id: id,
+            p_stat_type: statType
+          })
         });
 
-        if (error) {
-          console.error("Failed to track stat:", error.message);
-          return;
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
         }
 
+        const data = await res.json();
         const updatedRow = Array.isArray(data) ? data[0] : data;
+
         if (updatedRow) {
-          stats[wallpaperId] = {
-            views: Number(updatedRow.views) || 0,
-            downloads: Number(updatedRow.downloads) || 0
+          const dbViews = Number(updatedRow.out_views ?? updatedRow.views ?? 0) || 0;
+          const dbDownloads = Number(updatedRow.out_downloads ?? updatedRow.downloads ?? 0) || 0;
+
+          stats[id] = {
+            views: Math.max(dbViews, stats[id].views),
+            downloads: Math.max(dbDownloads, stats[id].downloads)
           };
           renderWallpapers();
-        } else {
-          await loadStats();
         }
       } catch (err) {
-        console.error("Failed to track stat:", err);
+        console.warn("Stat request warning:", err);
       }
     }
 
@@ -806,14 +832,15 @@
         : null;
 
       gallery.innerHTML = filtered.map(item => {
+        const id = Number(item.id);
         const file = getFileForDevice(item);
         const res = getResForDevice(item);
-        const views = statsLoaded ? Number(stats[item.id]?.views ?? 0) : "…";
-        const downloads = statsLoaded ? Number(stats[item.id]?.downloads ?? 0) : "…";
-        const showTrending = trendingEnabled && item.id === topId;
+        const views = statsLoaded ? Number(stats[id]?.views ?? 0) : "…";
+        const downloads = statsLoaded ? Number(stats[id]?.downloads ?? 0) : "…";
+        const showTrending = trendingEnabled && id === topId;
 
         return `
-          <article class="card" data-id="${item.id}">
+          <article class="card" data-id="${id}">
             <div class="card-top-badges">
               ${showTrending ? `<span class="trending-badge">🔥 Trending</span>` : ""}
               <span class="res-badge">${res}</span>
@@ -827,8 +854,8 @@
                 <span>⬇ <strong>${downloads}</strong></span>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-preview" data-preview="${item.id}">Preview</button>
-                <a class="btn btn-download" href="${file}" download="${file}" data-download="${item.id}">Download</a>
+                <button type="button" class="btn btn-preview" data-preview="${id}">Preview</button>
+                <a class="btn btn-download" href="${file}" download="${file}" data-download="${id}">Download</a>
               </div>
             </div>
           </article>
@@ -837,13 +864,13 @@
     }
 
     function openPreview(id) {
-      const item = wallpapers.find(w => w.id === Number(id));
+      const item = wallpapers.find(w => Number(w.id) === Number(id));
       if (!item) return;
 
       const file = getFileForDevice(item);
       const ratioText = currentDevice === "pc" ? "16:9" : "9:16";
 
-      activeModalWallpaperId = item.id;
+      activeModalWallpaperId = Number(item.id);
       modalImg.src = file;
       modalImg.alt = item.title;
       modalDownload.href = file;
