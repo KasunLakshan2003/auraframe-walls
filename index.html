@@ -696,6 +696,10 @@
     let stats = {};
     let statsLoaded = false;
 
+    function getStatKey(id, device = currentDevice) {
+      return `${Number(id)}-${device}`;
+    }
+
     const gallery = document.getElementById("gallery");
     const filterBtns = document.querySelectorAll(".filter-btn");
     const deviceBtns = document.querySelectorAll(".device-btn");
@@ -717,9 +721,9 @@
     }
 
     function getTrendingScore(item) {
-      const id = Number(item.id);
-      const views = Number(stats[id]?.views ?? 0);
-      const downloads = Number(stats[id]?.downloads ?? 0);
+      const key = getStatKey(item.id);
+      const views = Number(stats[key]?.views ?? 0);
+      const downloads = Number(stats[key]?.downloads ?? 0);
       return views + downloads * 2;
     }
 
@@ -751,12 +755,12 @@
         if (Array.isArray(data)) {
           const nextStats = {};
           data.forEach(row => {
-            const id = Number(row.wallpaper_id);
+            const key = String(row.wallpaper_id);
             const dbViews = Number(row.views) || 0;
             const dbDownloads = Number(row.downloads) || 0;
-            const existing = stats[id] || { views: 0, downloads: 0 };
+            const existing = stats[key] || { views: 0, downloads: 0 };
 
-            nextStats[id] = {
+            nextStats[key] = {
               views: Math.max(dbViews, existing.views),
               downloads: Math.max(dbDownloads, existing.downloads)
             };
@@ -772,10 +776,10 @@
     }
 
     async function trackStat(wallpaperId, statType) {
-      const id = Number(wallpaperId);
-      const current = stats[id] || { views: 0, downloads: 0 };
+      const key = getStatKey(wallpaperId);
+      const current = stats[key] || { views: 0, downloads: 0 };
 
-      stats[id] = {
+      stats[key] = {
         views: current.views + (statType === "view" ? 1 : 0),
         downloads: current.downloads + (statType === "download" ? 1 : 0)
       };
@@ -791,7 +795,7 @@
             "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
           },
           body: JSON.stringify({
-            p_wallpaper_id: id,
+            p_wallpaper_id: key,
             p_stat_type: statType
           })
         });
@@ -807,9 +811,9 @@
           const dbViews = Number(updatedRow.out_views ?? updatedRow.views ?? 0) || 0;
           const dbDownloads = Number(updatedRow.out_downloads ?? updatedRow.downloads ?? 0) || 0;
 
-          stats[id] = {
-            views: Math.max(dbViews, stats[id].views),
-            downloads: Math.max(dbDownloads, stats[id].downloads)
+          stats[key] = {
+            views: Math.max(dbViews, stats[key].views),
+            downloads: Math.max(dbDownloads, stats[key].downloads)
           };
           renderWallpapers();
         }
@@ -833,10 +837,11 @@
 
       gallery.innerHTML = filtered.map(item => {
         const id = Number(item.id);
+        const key = getStatKey(id);
         const file = getFileForDevice(item);
         const res = getResForDevice(item);
-        const views = statsLoaded ? Number(stats[id]?.views ?? 0) : "…";
-        const downloads = statsLoaded ? Number(stats[id]?.downloads ?? 0) : "…";
+        const views = statsLoaded ? Number(stats[key]?.views ?? 0) : "…";
+        const downloads = statsLoaded ? Number(stats[key]?.downloads ?? 0) : "…";
         const showTrending = trendingEnabled && id === topId;
 
         return `
