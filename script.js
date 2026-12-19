@@ -65,7 +65,17 @@ const wallpapers = [
     pcFile: "wallpaper7-pc.jpg",
     mobileRes: "3024×5376",
     pcRes: "5376×3024"
+  },
+  {
+    id: 8,
+    title: "Abyssal Chamber",
+    category: "Bioluminescent",
+    mobileFile: "wallpaper8.jpg",
+    pcFile: "wallpaper8-pc.jpg",
+    mobileRes: "3024x5376",
+    pcRes: "5376x3024"
   }
+
 ];
 
 let currentDevice = "mobile";
