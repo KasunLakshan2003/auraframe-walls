@@ -74,6 +74,15 @@ const wallpapers = [
     pcFile: "wallpaper8-pc.jpg",
     mobileRes: "3024x5376",
     pcRes: "5376x3024"
+  },
+  {
+    id: 9,
+    title: "Ancient Cyber Tunnel",
+    category: "Cyberpunk",
+    mobileFile: "wallpaper9.jpg",
+    pcFile: "wallpaper9-pc.jpg",
+    mobileRes: "3024x5376",
+    pcRes: "5376x3024"
   }
 
 ];
